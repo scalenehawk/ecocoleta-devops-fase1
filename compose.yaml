@@ -4,6 +4,7 @@ services:
     command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
   preparar_tabela:
     build: .
+    image: ${ECOCOLETA_IMAGE:-ecocoleta-api:local}
     command: ["python", "scripts/init_local_table.py"]
     environment:
       AWS_ACCESS_KEY_ID: localdemo

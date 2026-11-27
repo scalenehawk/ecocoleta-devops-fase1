@@ -58,21 +58,22 @@ jobs:
     needs: demonstrar
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
-      - name: Autenticar no GitHub Container Registry
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Construir e publicar imagem versionada
+      - name: Construir imagem versionada
         env:
-          REPOSITORY: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          IMAGE="ghcr.io/${REPOSITORY,,}"
-          docker build -t "$IMAGE:$SHA" -t "$IMAGE:latest" .
-          docker push "$IMAGE:$SHA"
-          docker push "$IMAGE:latest"
-          echo "Imagem entregue: $IMAGE:$SHA"
+          docker build -t ecocoleta-api:local -t "ecocoleta-api:$SHA" .
+          docker save "ecocoleta-api:$SHA" ecocoleta-api:local | gzip > ecocoleta-image.tar.gz
+          sha256sum ecocoleta-image.tar.gz > ecocoleta-image.sha256
+      - name: Entregar imagem e checksum do commit
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecocoleta-image-${{ github.sha }}
+          path: |
+            ecocoleta-image.tar.gz
+            ecocoleta-image.sha256
+          retention-days: 7
+          if-no-files-found: error

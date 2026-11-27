@@ -26,7 +26,7 @@ python -m unittest discover -s tests -v
 - `src/app.py`: validação, rotas e respostas HTTP.
 - `src/repository.py`: acesso à tabela DynamoDB.
 - `tests/`: casos de sucesso e erro com repositório em memória.
-- `.github/workflows/ci.yml`: CI, demonstração em Compose e publicação da imagem no GHCR após push na `main`.
+- `.github/workflows/ci.yml`: CI, demonstração em Compose e entrega de imagem Docker versionada após push na `main`.
 - `infra/template.yaml`: recursos de API Gateway, Lambda, DynamoDB e permissões.
 - `scripts/package.py`: gera o ZIP da função Lambda para publicação em S3.
 - `scripts/check_package.py`: verifica a integridade e o conteúdo do pacote gerado.
@@ -52,11 +52,11 @@ O `up` constrói a imagem, inicia o DynamoDB Local, cria `EcoColetaPontos` e só
 
 1. Em push ou pull request, o job `testar` verifica sintaxe, sete testes unitários, CloudFormation e o pacote Lambda.
 2. O job `demonstrar` valida Compose, constrói e sobe os contêineres, testa o fluxo HTTP e encerra o ambiente temporário.
-3. Em push aprovado na `main`, o job `publicar` envia ao GitHub Container Registry a imagem `ghcr.io/scalenehawk/ecocoleta-devops-fase1:<SHA>` e atualiza `latest`. O SHA permite identificar e recuperar uma versão exata.
+3. Em push aprovado na `main`, o job `publicar` gera a imagem `ecocoleta-api:<SHA>`, exporta `ecocoleta-image.tar.gz` com checksum SHA-256 e disponibiliza ambos no artefato `ecocoleta-image-<SHA>` do GitHub Actions por sete dias.
 
-Exemplo de uso do CD: uma alteração em `src/app.py` enviada à `main` passa por testes e demonstração. Se ambos forem aprovados, o workflow publica automaticamente a imagem do commit. Um ambiente com Docker pode executar `python scripts/deploy_local.py up` com a imagem local; a publicação no registro não implanta uma produção persistente.
+Exemplo de uso do CD: uma alteração em `src/app.py` enviada à `main` passa por testes e demonstração. Se ambos forem aprovados, o workflow entrega automaticamente uma imagem Docker identificada pelo SHA do commit. Para usar o artefato baixado do Actions, extraia os dois arquivos, confira `sha256sum -c ecocoleta-image.sha256`, execute `docker load -i ecocoleta-image.tar.gz` e depois `python scripts/deploy_local.py up-image`. O ambiente usa a imagem entregue, sem recompilá-la.
 
-O `GITHUB_TOKEN` temporário do próprio workflow autentica a publicação, com permissão `packages: write` somente no job de publicação. O contêiner da API roda como usuário sem privilégio. `/health` fornece uma checagem de processo, e os logs do Compose são exibidos quando a demonstração falha. Ainda não há observabilidade contínua, verificação de vulnerabilidades, segredos de produção nem rollback automático.
+O contêiner da API roda como usuário sem privilégio. `/health` fornece uma checagem de processo, e os logs do Compose são exibidos quando a demonstração falha. A entrega tem retenção de sete dias e depende do acesso ao Actions. Ainda não há observabilidade contínua, verificação de vulnerabilidades, segredos de produção nem rollback automático.
 
 ## Implantação AWS planejada na Fase 1
 
