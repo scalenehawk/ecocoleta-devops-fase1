@@ -53,12 +53,12 @@ O `up` constrói a imagem, inicia o DynamoDB Local, cria `EcoColetaPontos` e só
 
 1. Em push ou pull request, o job `testar` verifica sintaxe, sete testes unitários, CloudFormation e o pacote Lambda.
 2. O job `demonstrar` valida Compose, constrói e sobe os contêineres, testa o fluxo HTTP e encerra o ambiente temporário.
-3. Em push aprovado na `main`, o job `publicar` gera a imagem `ecocoleta-api:<SHA>`, exporta `ecocoleta-image.tar.gz` com checksum SHA-256 e disponibiliza ambos no artefato `ecocoleta-image-<SHA>` do GitHub Actions por sete dias.
+3. Em push aprovado na `main`, o job `publicar` gera a imagem `ecocoleta-api:<SHA>`, exporta `ecocoleta-image.tar.gz` com checksum SHA-256 e disponibiliza ambos no artefato `ecocoleta-image-<SHA>` do GitHub Actions por 90 dias.
 4. O job `validar_entrega` baixa o artefato em outro runner, confere o checksum, carrega a imagem sem recompilar, sobe Compose com `up-image` e repete o teste HTTP. Assim, a imagem entregue é a mesma exercitada na implantação temporária.
 
 Exemplo de uso do CD: uma alteração em `src/app.py` enviada à `main` passa por testes e demonstração. Se ambos forem aprovados, o workflow entrega automaticamente uma imagem Docker identificada pelo SHA do commit e a reimplanta em outro runner para validação. Para reproduzir, baixe o artefato do Actions, extraia os dois arquivos na raiz do repositório, execute `python scripts/check_release.py`, `docker load -i ecocoleta-image.tar.gz`, `python scripts/deploy_local.py up-image` e `python scripts/smoke_http.py`. Depois execute `python scripts/deploy_local.py down`. Os comandos funcionam em PowerShell e Bash.
 
-O contêiner da API roda como usuário sem privilégio. `/health` fornece uma checagem de processo, e os logs do Compose são exibidos quando a demonstração falha. A entrega tem retenção de sete dias e depende do acesso ao Actions. Ainda não há observabilidade contínua, verificação de vulnerabilidades, segredos de produção nem rollback automático.
+O contêiner da API roda como usuário sem privilégio. `/health` fornece uma checagem de processo, e os logs do Compose são exibidos quando a demonstração falha. A entrega tem retenção de 90 dias e depende do acesso ao Actions. Ainda não há observabilidade contínua, verificação de vulnerabilidades, segredos de produção nem rollback automático.
 
 ## Implantação AWS planejada na Fase 1
 

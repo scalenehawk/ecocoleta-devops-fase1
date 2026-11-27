@@ -75,7 +75,7 @@ jobs:
           path: |
             ecocoleta-image.tar.gz
             ecocoleta-image.sha256
-          retention-days: 7
+          retention-days: 90
           if-no-files-found: error
 
   validar_entrega:
