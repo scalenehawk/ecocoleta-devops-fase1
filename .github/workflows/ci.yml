@@ -1,8 +1,12 @@
-name: Verificação contínua
+name: Integração e entrega contínua
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   testar:
@@ -26,3 +30,49 @@ jobs:
         run: python scripts/package.py
       - name: Testar pacote gerado
         run: python scripts/check_package.py
+
+  demonstrar:
+    needs: testar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validar configuração Compose
+        run: docker compose config -q
+      - name: Subir API e DynamoDB Local
+        run: python scripts/deploy_local.py up
+      - name: Demonstrar cadastro e consulta HTTP
+        run: python scripts/smoke_http.py
+      - name: Mostrar logs se houver falha
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Encerrar ambiente temporário
+        if: always()
+        run: python scripts/deploy_local.py down
+
+  publicar:
+    needs: demonstrar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Autenticar no GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Construir e publicar imagem versionada
+        env:
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          IMAGE="ghcr.io/${REPOSITORY,,}"
+          docker build -t "$IMAGE:$SHA" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$SHA"
+          docker push "$IMAGE:latest"
+          echo "Imagem entregue: $IMAGE:$SHA"

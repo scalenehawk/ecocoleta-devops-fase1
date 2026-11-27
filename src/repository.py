@@ -1,11 +1,14 @@
 """Persistência dos pontos de coleta em DynamoDB."""
 
+import os
+
 import boto3
 
 
 class DynamoRepository:
     def __init__(self, nome_tabela):
-        self.tabela = boto3.resource("dynamodb").Table(nome_tabela)
+        endpoint = os.getenv("DYNAMODB_ENDPOINT_URL")
+        self.tabela = boto3.resource("dynamodb", endpoint_url=endpoint).Table(nome_tabela)
 
     def salvar(self, ponto):
         self.tabela.put_item(Item=ponto)

@@ -1,0 +1,35 @@
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:2.6.1
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+  preparar_tabela:
+    build: .
+    command: ["python", "scripts/init_local_table.py"]
+    environment:
+      AWS_ACCESS_KEY_ID: localdemo
+      AWS_SECRET_ACCESS_KEY: localdemo
+      AWS_DEFAULT_REGION: us-east-1
+      DYNAMODB_ENDPOINT_URL: http://dynamodb:8000
+      TABLE_NAME: EcoColetaPontos
+    depends_on:
+      dynamodb:
+        condition: service_started
+  api:
+    build: .
+    image: ${ECOCOLETA_IMAGE:-ecocoleta-api:local}
+    environment:
+      AWS_ACCESS_KEY_ID: localdemo
+      AWS_SECRET_ACCESS_KEY: localdemo
+      AWS_DEFAULT_REGION: us-east-1
+      DYNAMODB_ENDPOINT_URL: http://dynamodb:8000
+      TABLE_NAME: EcoColetaPontos
+    depends_on:
+      preparar_tabela:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12

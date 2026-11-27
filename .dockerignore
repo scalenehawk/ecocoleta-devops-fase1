@@ -1,0 +1,9 @@
+.git
+.github
+__pycache__
+*.pyc
+dist
+tests
+work
+outputs
+README.md

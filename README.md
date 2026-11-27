@@ -1,6 +1,6 @@
 # EcoColeta - API de pontos de coleta
 
-Projeto da Fase 1 de DevOps na Prática. A API recebe e consulta pontos de coleta seletiva. O código da aplicação, os testes, o fluxo de integração contínua e a infraestrutura estão separados para permitir revisão e evolução.
+Projeto das Fases 1 e 2 de DevOps na Prática. A API recebe e consulta pontos de coleta seletiva. A mesma regra de negócio funciona como função Lambda (Fase 1) e como servidor HTTP em contêiner (Fase 2).
 
 Repositório: https://github.com/scalenehawk/ecocoleta-devops-fase1
 
@@ -11,7 +11,7 @@ Repositório: https://github.com/scalenehawk/ecocoleta-devops-fase1
 - Persistência planejada em Amazon DynamoDB.
 - Execução planejada em AWS Lambda, exposta por API Gateway HTTP API.
 
-O ambiente AWS não foi criado. O template CloudFormation e o script de empacotamento estão prontos para revisão; executar o provisionamento exige uma conta AWS e a decisão do responsável sobre custos e região.
+O ambiente AWS não foi criado. O template CloudFormation e o script de empacotamento da Fase 1 estão prontos para revisão. A Fase 2 usa DynamoDB Local, sem credenciais ou custos AWS.
 
 ## Executar testes
 
@@ -26,12 +26,39 @@ python -m unittest discover -s tests -v
 - `src/app.py`: validação, rotas e respostas HTTP.
 - `src/repository.py`: acesso à tabela DynamoDB.
 - `tests/`: casos de sucesso e erro com repositório em memória.
-- `.github/workflows/ci.yml`: testes, verificação sintática e validação do CloudFormation a cada push e pull request.
+- `.github/workflows/ci.yml`: CI, demonstração em Compose e publicação da imagem no GHCR após push na `main`.
 - `infra/template.yaml`: recursos de API Gateway, Lambda, DynamoDB e permissões.
 - `scripts/package.py`: gera o ZIP da função Lambda para publicação em S3.
 - `scripts/check_package.py`: verifica a integridade e o conteúdo do pacote gerado.
+- `Dockerfile`: imagem Python com usuário sem privilégio e adaptador HTTP.
+- `compose.yaml`: API, DynamoDB Local e inicialização da tabela.
+- `scripts/deploy_local.py`: sobe, consulta e encerra o ambiente de contêineres.
+- `scripts/smoke_http.py`: demonstra cadastro e consulta reais por HTTP.
 
-## Publicação
+## Demonstração da Fase 2
+
+Requer Docker Engine com o plugin Docker Compose e Python 3.13+. Execute na raiz do repositório:
+
+```bash
+python scripts/deploy_local.py up
+python scripts/smoke_http.py
+python scripts/deploy_local.py status
+python scripts/deploy_local.py down
+```
+
+O `up` constrói a imagem, inicia o DynamoDB Local, cria `EcoColetaPontos` e só então inicia a API. A aplicação atende em `http://127.0.0.1:8080`. O teste faz `GET /health`, `POST /pontos` e `GET /pontos?material=papel`, verificando a persistência e a filtragem. O DynamoDB Local usa memória: os dados da demonstração são descartados ao encerrar os contêineres.
+
+## Integração e entrega contínua
+
+1. Em push ou pull request, o job `testar` verifica sintaxe, sete testes unitários, CloudFormation e o pacote Lambda.
+2. O job `demonstrar` valida Compose, constrói e sobe os contêineres, testa o fluxo HTTP e encerra o ambiente temporário.
+3. Em push aprovado na `main`, o job `publicar` envia ao GitHub Container Registry a imagem `ghcr.io/scalenehawk/ecocoleta-devops-fase1:<SHA>` e atualiza `latest`. O SHA permite identificar e recuperar uma versão exata.
+
+Exemplo de uso do CD: uma alteração em `src/app.py` enviada à `main` passa por testes e demonstração. Se ambos forem aprovados, o workflow publica automaticamente a imagem do commit. Um ambiente com Docker pode executar `python scripts/deploy_local.py up` com a imagem local; a publicação no registro não implanta uma produção persistente.
+
+O `GITHUB_TOKEN` temporário do próprio workflow autentica a publicação, com permissão `packages: write` somente no job de publicação. O contêiner da API roda como usuário sem privilégio. `/health` fornece uma checagem de processo, e os logs do Compose são exibidos quando a demonstração falha. Ainda não há observabilidade contínua, verificação de vulnerabilidades, segredos de produção nem rollback automático.
+
+## Implantação AWS planejada na Fase 1
 
 1. Executar os testes locais e revisar o template.
 2. Criar um bucket S3 para armazenar `lambda.zip`.
