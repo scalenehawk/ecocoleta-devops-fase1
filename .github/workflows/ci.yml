@@ -77,3 +77,35 @@ jobs:
             ecocoleta-image.sha256
           retention-days: 7
           if-no-files-found: error
+
+  validar_entrega:
+    needs: publicar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Baixar imagem entregue pelo CD
+        uses: actions/download-artifact@v4
+        with:
+          name: ecocoleta-image-${{ github.sha }}
+      - name: Conferir integridade e carregar a imagem
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          python scripts/check_release.py
+          docker load -i ecocoleta-image.tar.gz
+          docker image inspect "ecocoleta-api:$SHA" > /dev/null
+      - name: Implantar a imagem entregue em ambiente temporário
+        run: python scripts/deploy_local.py up-image
+      - name: Demonstrar a imagem entregue por HTTP
+        run: python scripts/smoke_http.py
+      - name: Mostrar logs se houver falha
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Encerrar ambiente temporário
+        if: always()
+        run: python scripts/deploy_local.py down
